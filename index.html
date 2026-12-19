@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Remove BG | Tewe Tech</title>
+<link rel="icon" type="image/png" href="https://raw.githubusercontent.com/tewetech/favicon/refs/heads/main/remove-bg.png">
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body {
+    font-family: 'Poppins', sans-serif;
+    background-color: #f8fafc;
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+    margin: 0;
+    padding: 0;
+}
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+@keyframes shimmer {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(100%); }
+}
+.shimmer-box { position: relative; overflow: hidden; }
+.shimmer-box::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.2) 50%, rgba(255,255,255,0) 100%);
+    animation: shimmer 2.5s infinite;
+    pointer-events: none;
+    z-index: 10;
+}
+
+.checkerboard-bg {
+    background-color: #f8fafc;
+    background-image:
+        linear-gradient(45deg, #e2e8f0 25%, transparent 25%),
+        linear-gradient(135deg, #e2e8f0 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #e2e8f0 75%),
+        linear-gradient(135deg, transparent 75%, #e2e8f0 75%);
+    background-size: 16px 16px;
+    background-position: 0 0, 8px 0, 8px -8px, 0 8px;
+}
+
+.loader-btn {
+    width: 18px;
+    padding: 2px;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: #94a3b8;
+    --_m: conic-gradient(#0000 10%, #000), linear-gradient(#000 0 0) content-box;
+    -webkit-mask: var(--_m);
+    mask: var(--_m);
+    -webkit-mask-composite: source-out;
+    mask-composite: subtract;
+    animation: l3 1s infinite linear;
+}
+@keyframes l3 { to { transform: rotate(1turn); } }
+@keyframes blink { 50% { opacity: 0; } }
+.blink-text { animation: blink 1s step-start infinite; }
+
+.layout-transition {
+    transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.upload-area-centered {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: calc(100% - 2rem);
+    max-width: 600px;
+}
+.upload-area-sidebar {
+    position: relative;
+    top: 0;
+    left: 0;
+    transform: none;
+    width: 100%;
+    height: 100%;
+}
+
+#sidebar {
+    transform: translateY(100%);
+    opacity: 0;
+}
+@media (min-width: 768px) {
+    #sidebar {
+        transform: translateX(100%);
+    }
+}
+#sidebar.visible {
+    transform: translate(0, 0);
+    opacity: 1;
+}
+</style>
+</head>
+<body class="flex flex-col md:flex-row h-screen w-screen overflow-hidden bg-slate-50 relative layout-transition">
+
+    <div class="absolute -top-40 -left-40 w-96 h-96 bg-blue-300 rounded-full blur-[100px] opacity-20 pointer-events-none"></div>
+    <div class="absolute -bottom-40 -right-40 w-96 h-96 bg-cyan-300 rounded-full blur-[100px] opacity-20 pointer-events-none"></div>
+
+    <div id="main-content" class="flex-1 min-h-0 flex items-center justify-center relative p-4 md:p-6 h-full layout-transition">
+
+        <div id="upload-container" class="upload-area-centered min-h-0 layout-transition bg-white p-8 md:p-12 rounded-[2rem] shadow-xl border border-slate-100 flex flex-col items-center justify-center text-center z-10">
+            <h1 id="hero-title" class="text-4xl md:text-5xl font-bold text-slate-800 tracking-tight mb-3">Remove BG</h1>
+            <div id="hero-badge" class="inline-flex items-center px-4 py-1.5 rounded-full bg-blue-50 border border-blue-100 mb-6">
+                <span class="text-sm font-semibold text-blue-600 tracking-wider uppercase">By Tewe Tech</span>
+            </div>
+            <p id="hero-desc" class="text-slate-500 text-base mb-6 max-w-md">
+                Hapus background gambar otomatis langsung di browser (tanpa API key). Proses hingga <span class="font-semibold text-blue-600">6 gambar</span> sekaligus.
+            </p>
+
+            <div id="file-protocol-warning" class="hidden w-full max-w-md mb-5 p-3 rounded-xl bg-amber-50 border border-amber-200 text-left text-xs text-amber-800 leading-relaxed">
+                <strong>Perhatian:</strong> File dibuka lewat <code>file://</code>. Jalankan menggunakan server lokal (Live Server / <code>python -m http.server</code>) atau hosting HTTPS agar AI browser dapat berjalan.
+            </div>
+
+            <input type="file" id="file-input" accept="image/*" multiple class="hidden">
+
+            <div id="initial-upload-trigger" class="w-full max-w-sm h-64 border-2 border-dashed border-slate-300 hover:border-blue-500 hover:bg-blue-50 rounded-2xl flex flex-col items-center justify-center cursor-pointer transition-all group">
+                <div class="w-16 h-16 bg-slate-50 group-hover:bg-blue-100 rounded-full flex items-center justify-center mb-4 transition-colors shadow-sm">
+                    <svg class="w-8 h-8 text-slate-400 group-hover:text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                </div>
+                <span class="text-lg font-semibold text-slate-600 group-hover:text-blue-700">Pilih Gambar</span>
+                <span class="text-sm text-slate-400 mt-2">atau tarik, lepas, dan paste (Ctrl+V)</span>
+            </div>
+
+            <p id="upload-warning" class="hidden text-xs font-medium text-red-500 mt-4 blink-text"></p>
+
+            <div id="previews-container" class="hidden grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-4 w-full h-full auto-rows-max overflow-y-auto pr-1 pb-2 layout-transition content-start">
+                <div id="upload-trigger" class="aspect-square flex flex-col items-center justify-center cursor-pointer w-full rounded-2xl border-2 border-dashed border-slate-300 hover:border-blue-500 hover:bg-blue-50 transition-all group">
+                    <div class="w-12 h-12 bg-slate-50 group-hover:bg-blue-100 rounded-full flex items-center justify-center mb-2 transition-colors">
+                        <svg class="w-6 h-6 text-slate-400 group-hover:text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                    </div>
+                    <span class="text-sm font-medium text-slate-500 group-hover:text-blue-600 text-center">Tambah</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="sidebar" class="w-full md:w-80 lg:w-96 h-[48vh] md:h-full shrink-0 bg-white border-t md:border-t-0 md:border-l border-slate-200 shadow-2xl flex-col relative z-20 layout-transition hidden">
+
+        <div class="p-4 md:p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50/50 shrink-0">
+            <div>
+                <h2 class="text-lg md:text-xl font-bold text-slate-800">Panel Kontrol</h2>
+                <p class="text-xs text-slate-500 mt-0.5">AI Lokal (@imgly/background-removal)</p>
+            </div>
+            <button id="close-sidebar-btn" type="button" title="Reset & Tutup" class="w-8 h-8 flex items-center justify-center rounded-full bg-slate-200 hover:bg-red-100 text-slate-600 hover:text-red-600 transition-colors hidden">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+        </div>
+
+        <div class="flex-1 min-h-0 overflow-y-auto p-4 md:p-6 flex flex-col gap-4 no-scrollbar">
+            <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3.5 md:p-4">
+                <label for="model-select" class="block text-xs font-semibold text-slate-700 mb-2">Kualitas Model AI</label>
+                <select id="model-select" class="w-full text-xs bg-white border border-slate-300 rounded-lg px-3 py-2.5 text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                    <option value="isnet_quint8" selected>Cepat &amp; Ringan (~40 MB, disarankan)</option>
+                    <option value="isnet_fp16">Presisi Lebih Tinggi (~80 MB)</option>
+                </select>
+                <p class="text-[11px] text-slate-500 mt-2 leading-relaxed">
+                    Model umumnya hanya diunduh sekali lalu disimpan di cache browser. Semua gambar diproses lokal di perangkatmu.
+                </p>
+            </div>
+
+            <div id="info-list" class="flex flex-col gap-3">
+                <div class="bg-blue-50 border border-blue-100 rounded-xl p-4 flex items-start gap-3">
+                    <div class="mt-0.5 text-blue-500">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    </div>
+                    <div>
+                        <h4 class="text-sm font-semibold text-blue-800">Informasi Sistem</h4>
+                        <p class="text-xs text-blue-600/80 mt-1 leading-relaxed">Maksimal 6 gambar per proses (JPG, PNG, WebP). Pemrosesan dilakukan berurutan agar RAM perangkat tetap aman.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div id="status-timeline" class="mt-1 flex flex-col gap-3 border-l-2 border-slate-100 ml-3 pl-4 hidden"></div>
+        </div>
+
+        <div class="p-4 md:p-6 border-t border-slate-100 bg-white shrink-0">
+            <div id="message-area" class="min-h-[20px] flex items-center justify-center mb-2">
+                <p id="status-text" class="text-xs font-medium text-slate-500 transition-colors text-center">Menunggu Gambar...</p>
+            </div>
+            <div id="global-progress-wrap" class="hidden w-full h-1.5 bg-slate-100 rounded-full overflow-hidden mb-3">
+                <div id="global-progress-bar" class="h-full bg-blue-600 transition-all duration-150" style="width: 0%;"></div>
+            </div>
+            <button id="main-action-btn" type="button" disabled class="w-full py-3.5 md:py-4 px-6 rounded-2xl bg-blue-600 text-white font-semibold hover:bg-blue-700 transition-all duration-300 text-sm tracking-wide shadow-lg shadow-blue-600/20 flex items-center justify-center gap-2">
+                PILIH GAMBAR
+            </button>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
+    <script type="module">
+        // Alternatif CDN jika jsDelivr lambat: 'https://esm.sh/@imgly/background-removal@1.5.5'
+        const IMGLY_CDN = 'https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.5.5/+esm';
+
+        const fileInput = document.getElementById('file-input');
+        const uploadContainer = document.getElementById('upload-container');
+        const heroTitle = document.getElementById('hero-title');
+        const heroBadge = document.getElementById('hero-badge');
+        const heroDesc = document.getElementById('hero-desc');
+        const fileProtocolWarning = document.getElementById('file-protocol-warning');
+        const uploadWarning = document.getElementById('upload-warning');
+        const initialUploadTrigger = document.getElementById('initial-upload-trigger');
+        const previewsContainer = document.getElementById('previews-container');
+        const uploadTrigger = document.getElementById('upload-trigger');
+        const mainBtn = document.getElementById('main-action-btn');
+        const statusText = document.getElementById('status-text');
+        const globalProgressWrap = document.getElementById('global-progress-wrap');
+        const globalProgressBar = document.getElementById('global-progress-bar');
+        const sidebar = document.getElementById('sidebar');
+        const closeSidebarBtn = document.getElementById('close-sidebar-btn');
+        const statusTimeline = document.getElementById('status-timeline');
+        const infoList = document.getElementById('info-list');
+        const modelSelect = document.getElementById('model-select');
+
+        const MAX_UPLOAD = 6;
+
+        let selectedFiles = [];
+        let fileCounter = 0;
+        let isProcessing = false;
+        let appState = 'upload';
+        let removeBackgroundFn = null;
+
+        if (window.location.protocol === 'file:') {
+            fileProtocolWarning.classList.remove('hidden');
+        }
+
+        async function loadRemoveBackground() {
+            if (!removeBackgroundFn) {
+                const mod = await import(IMGLY_CDN);
+                removeBackgroundFn = mod.removeBackground || mod.default;
+                if (typeof removeBackgroundFn !== 'function') {
+                    throw new Error('Fungsi removeBackground tidak ditemukan.');
+                }
+            }
+            return removeBackgroundFn;
+        }
+
+        function formatProgressLabel(key, current, total) {
+            const pct = total > 0 ? Math.min(100, Math.round((current / total) * 100)) : null;
+            if (key.includes('fetch:')) {
+                return {
+                    label: pct !== null ? `Unduh model AI ${pct}%` : 'Mengunduh model AI...',
+                    pct
+                };
+            }
+            if (key.includes('compute:inference')) {
+                return {
+                    label: pct !== null ? `Menghapus BG ${pct}%` : 'Menghapus BG...',
+                    pct
+                };
+            }
+            return {
+                label: pct !== null ? `Memproses ${pct}%` : 'Memproses...',
+                pct
+            };
+        }
+
+        function toggleLayout(hasFiles) {
+            if (hasFiles) {
+                uploadContainer.classList.remove('upload-area-centered', 'bg-white', 'p-8', 'md:p-12', 'rounded-[2rem]', 'shadow-xl', 'border', 'border-slate-100');
+                uploadContainer.classList.add('upload-area-sidebar', 'p-2', 'md:p-6');
+
+                heroTitle.classList.add('hidden');
+                heroBadge.classList.add('hidden');
+                heroDesc.classList.add('hidden');
+                fileProtocolWarning.classList.add('hidden');
+                uploadWarning.classList.add('hidden');
+                initialUploadTrigger.classList.add('hidden');
+
+                previewsContainer.classList.remove('hidden');
+                previewsContainer.classList.add('grid');
+
+                sidebar.classList.remove('hidden');
+                sidebar.classList.add('flex');
+                requestAnimationFrame(() => sidebar.classList.add('visible'));
+
+                infoList.classList.add('hidden');
+                statusTimeline.classList.remove('hidden');
+                closeSidebarBtn.classList.remove('hidden');
+            } else {
+                uploadContainer.classList.add('upload-area-centered', 'bg-white', 'p-8', 'md:p-12', 'rounded-[2rem]', 'shadow-xl', 'border', 'border-slate-100');
+                uploadContainer.classList.remove('upload-area-sidebar', 'p-2', 'md:p-6');
+
+                heroTitle.classList.remove('hidden');
+                heroBadge.classList.remove('hidden');
+                heroDesc.classList.remove('hidden');
+                if (window.location.protocol === 'file:') {
+                    fileProtocolWarning.classList.remove('hidden');
+                }
+                initialUploadTrigger.classList.remove('hidden');
+
+                previewsContainer.classList.add('hidden');
+                previewsContainer.classList.remove('grid');
+
+                sidebar.classList.remove('visible');
+                setTimeout(() => {
+                    if (selectedFiles.length === 0) {
+                        sidebar.classList.add('hidden');
+                        sidebar.classList.remove('flex');
+                    }
+                }, 400);
+
+                infoList.classList.remove('hidden');
+                statusTimeline.classList.add('hidden');
+                closeSidebarBtn.classList.add('hidden');
+            }
+        }
+
+        function updateTimeline() {
+            statusTimeline.innerHTML = '';
+
+            selectedFiles.forEach((f) => {
+                const item = document.createElement('div');
+                item.className = 'relative';
+                item.id = `timeline-item-${f.id}`;
+
+                const dot = document.createElement('div');
+                let colorClass = '';
+                let badgeText = '';
+
+                if (f.status === 'Menunggu') {
+                    colorClass = 'text-slate-400 bg-slate-100 border-slate-200';
+                    dot.innerHTML = `<div class="w-2 h-2 rounded-full bg-slate-400"></div>`;
+                    badgeText = 'Antrean';
+                } else if (f.status === 'Proses') {
+                    colorClass = 'text-blue-500 bg-blue-50 border-blue-200';
+                    dot.innerHTML = `<div class="w-2 h-2 rounded-full bg-blue-500 animate-pulse"></div>`;
+                    badgeText = f.progressText || 'Memproses...';
+                } else if (f.status === 'Selesai') {
+                    colorClass = 'text-emerald-500 bg-emerald-50 border-emerald-200';
+                    dot.innerHTML = `<svg class="w-3 h-3 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>`;
+                    badgeText = 'Selesai';
+                } else {
+                    colorClass = 'text-red-500 bg-red-50 border-red-200';
+                    dot.innerHTML = `<svg class="w-3 h-3 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M6 18L18 6M6 6l12 12"></path></svg>`;
+                    badgeText = 'Gagal';
+                }
+
+                dot.className = `absolute -left-6 top-1 w-5 h-5 rounded-full border-2 ${colorClass} flex items-center justify-center bg-white z-10 shadow-sm`;
+
+                const card = document.createElement('div');
+                card.className = 'bg-white border border-slate-100 rounded-xl p-3 shadow-sm';
+
+                const topRow = document.createElement('div');
+                topRow.className = 'flex justify-between items-center gap-2 mb-1';
+
+                const nameSpan = document.createElement('span');
+                nameSpan.className = 'text-xs font-semibold text-slate-700 truncate max-w-[140px]';
+                nameSpan.textContent = f.file.name;
+
+                const statusBadge = document.createElement('span');
+                statusBadge.className = `timeline-badge text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${colorClass}`;
+                statusBadge.textContent = badgeText;
+
+                topRow.append(nameSpan, statusBadge);
+
+                const sizeSpan = document.createElement('span');
+                sizeSpan.className = 'text-[10px] text-slate-400 block';
+                sizeSpan.textContent = `${(f.file.size / 1024 / 1024).toFixed(2)} MB`;
+
+                card.append(topRow, sizeSpan);
+
+                if (f.status === 'Gagal' && f.errorMsg) {
+                    const errSpan = document.createElement('span');
+                    errSpan.className = 'text-[10px] text-red-500 block mt-1 leading-snug';
+                    errSpan.textContent = f.errorMsg;
+                    card.appendChild(errSpan);
+                }
+
+                item.append(dot, card);
+                statusTimeline.appendChild(item);
+            });
+        }
+
+        function updateActiveItemProgress(fObj, label, pct) {
+            fObj.progressText = label;
+            const timelineItem = document.getElementById(`timeline-item-${fObj.id}`);
+            if (timelineItem) {
+                const badge = timelineItem.querySelector('.timeline-badge');
+                if (badge) badge.textContent = label;
+            }
+            const card = document.querySelector(`.image-preview-card[data-id="${fObj.id}"]`);
+            if (card) {
+                const bar = card.querySelector('.card-progress-bar');
+                const pill = card.querySelector('.status-pill');
+                if (pill) pill.textContent = label;
+                if (bar && pct !== null) bar.style.width = `${pct}%`;
+            }
+            if (pct !== null) {
+                globalProgressWrap.classList.remove('hidden');
+                globalProgressBar.style.width = `${pct}%`;
+            }
+        }
+
+        function updateUI() {
+            const count = selectedFiles.length;
+            const allProcessed = count > 0 && selectedFiles.every(f => f.status === 'Selesai' || f.status === 'Gagal');
+            const successCount = selectedFiles.filter(f => f.status === 'Selesai').length;
+
+            modelSelect.disabled = isProcessing;
+            closeSidebarBtn.disabled = isProcessing;
+
+            toggleLayout(count > 0);
+            updateTimeline();
+
+            if (isProcessing) {
+                appState = 'processing';
+                mainBtn.disabled = true;
+                mainBtn.className = "w-full py-3.5 md:py-4 px-6 rounded-2xl bg-slate-100 text-slate-400 font-semibold transition-all flex items-center justify-center text-sm cursor-wait gap-3";
+                mainBtn.innerHTML = `<div class="loader-btn"></div> MEMPROSES`;
+                statusText.className = "text-xs font-medium text-blue-600 tracking-tight text-center";
+            } else if (allProcessed && successCount > 0) {
+                appState = 'download';
+                globalProgressWrap.classList.add('hidden');
+                mainBtn.disabled = false;
+                mainBtn.className = "w-full py-3.5 md:py-4 px-6 rounded-2xl bg-emerald-600 text-white font-semibold hover:bg-emerald-700 transition-all duration-300 text-sm tracking-wide shadow-lg shadow-emerald-600/20 flex items-center justify-center gap-2 shimmer-box";
+                mainBtn.innerHTML = `<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg> UNDUH HASIL (${successCount})`;
+                statusText.textContent = `Selesai: ${successCount} dari ${count} gambar berhasil.`;
+                statusText.className = "text-xs font-medium text-emerald-600 tracking-tight text-center";
+            } else if (allProcessed && successCount === 0) {
+                appState = 'retry';
+                globalProgressWrap.classList.add('hidden');
+                mainBtn.disabled = false;
+                mainBtn.className = "w-full py-3.5 md:py-4 px-6 rounded-2xl bg-amber-500 text-white font-semibold hover:bg-amber-600 transition-all duration-300 text-sm tracking-wide shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2";
+                mainBtn.textContent = "COBA PROSES ULANG";
+                statusText.textContent = "Gagal memproses gambar. Cek koneksi atau jalankan via server lokal.";
+                statusText.className = "text-xs font-medium text-red-500 tracking-tight text-center";
+            } else if (count > 0) {
+                appState = 'ready';
+                globalProgressWrap.classList.add('hidden');
+                mainBtn.disabled = false;
+                mainBtn.className = "w-full py-3.5 md:py-4 px-6 rounded-2xl bg-slate-800 text-white font-semibold hover:bg-slate-900 transition-all duration-300 text-sm tracking-wide shadow-lg shadow-slate-800/20 flex items-center justify-center gap-2 shimmer-box";
+                mainBtn.innerHTML = `<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg> PROSES GAMBAR`;
+                statusText.textContent = `${count} gambar siap diproses`;
+                statusText.className = "text-xs font-medium text-slate-700 tracking-tight text-center";
+            } else {
+                appState = 'upload';
+                globalProgressWrap.classList.add('hidden');
+                mainBtn.disabled = false;
+                mainBtn.className = "w-full py-3.5 md:py-4 px-6 rounded-2xl bg-blue-600 text-white font-semibold hover:bg-blue-700 transition-all duration-300 text-sm tracking-wide shadow-lg shadow-blue-600/20 flex items-center justify-center gap-2 shimmer-box";
+                mainBtn.textContent = "PILIH GAMBAR";
+                statusText.textContent = "Maksimal 6 gambar format JPG/PNG/WebP";
+                statusText.className = "text-xs font-medium text-slate-500 tracking-tight text-center";
+            }
+
+            uploadTrigger.style.display = (count < MAX_UPLOAD && appState !== 'processing' && appState !== 'download') ? 'flex' : 'none';
+        }
+
+        function downloadBlobFile(blob, originalName) {
+            const filename = originalName.replace(/\.[^/.]+$/, '') + '-nobg-tewe.png';
+            if (typeof window.saveAs === 'function') {
+                window.saveAs(blob, filename);
+            } else {
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+            }
+        }
+
+        function addPreviews(files) {
+            if (appState === 'download') resetApp();
+
+            const fileArray = Array.from(files).filter(file => file.type.startsWith('image/'));
+            if (fileArray.length === 0) return;
+
+            if (selectedFiles.length + fileArray.length > MAX_UPLOAD) {
+                const msg = `Maksimal hanya ${MAX_UPLOAD} gambar per proses!`;
+                if (selectedFiles.length === 0) {
+                    uploadWarning.textContent = msg;
+                    uploadWarning.classList.remove('hidden');
+                } else {
+                    statusText.textContent = msg;
+                    statusText.className = "text-xs font-medium text-red-500 blink-text text-center";
+                }
+                fileInput.value = '';
+                return;
+            }
+
+            uploadWarning.classList.add('hidden');
+
+            fileArray.forEach(file => {
+                if (!selectedFiles.some(f => f.file.name === file.name && f.file.size === file.size)) {
+                    const id = `img-${++fileCounter}`;
+                    const originalUrl = URL.createObjectURL(file);
+                    const fileObj = {
+                        id,
+                        file,
+                        status: 'Menunggu',
+                        originalUrl,
+                        previewUrl: null,
+                        processedBlob: null,
+                        progressText: '',
+                        errorMsg: ''
+                    };
+                    selectedFiles.push(fileObj);
+
+                    const div = document.createElement('div');
+                    div.className = 'image-preview-card relative aspect-square w-full rounded-2xl overflow-hidden shadow-sm border border-slate-200 flex items-center justify-center bg-white transition-transform hover:-translate-y-1';
+                    div.dataset.id = id;
+
+                    const img = document.createElement('img');
+                    img.className = 'w-full h-full object-cover relative z-0';
+                    img.src = originalUrl;
+                    img.alt = file.name;
+
+                    const btnClose = document.createElement('button');
+                    btnClose.type = 'button';
+                    btnClose.title = 'Hapus';
+                    btnClose.className = 'btn-remove-card absolute top-2 right-2 bg-white/90 text-red-500 hover:bg-red-500 hover:text-white w-8 h-8 rounded-full flex items-center justify-center text-sm cursor-pointer z-20 shadow-md transition-colors border border-slate-100 backdrop-blur-sm';
+                    btnClose.innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>';
+                    btnClose.onclick = (e) => { e.stopPropagation(); removeImage(id, div); };
+
+                    const btnDownload = document.createElement('button');
+                    btnDownload.type = 'button';
+                    btnDownload.title = 'Unduh gambar ini';
+                    btnDownload.className = 'btn-download-card hidden absolute top-2 right-2 bg-emerald-600/95 text-white hover:bg-emerald-700 w-8 h-8 rounded-full items-center justify-center text-sm cursor-pointer z-20 shadow-md transition-colors';
+                    btnDownload.innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>';
+                    btnDownload.onclick = (e) => {
+                        e.stopPropagation();
+                        if (fileObj.processedBlob) downloadBlobFile(fileObj.processedBlob, fileObj.file.name);
+                    };
+
+                    const progressTrack = document.createElement('div');
+                    progressTrack.className = 'card-progress-track hidden absolute bottom-8 inset-x-0 h-1 bg-slate-900/20 z-20';
+                    const progressBar = document.createElement('div');
+                    progressBar.className = 'card-progress-bar h-full bg-blue-400 transition-all duration-150';
+                    progressBar.style.width = '0%';
+                    progressTrack.appendChild(progressBar);
+
+                    const statusPill = document.createElement('div');
+                    statusPill.className = 'status-pill absolute bottom-0 inset-x-0 bg-slate-800/90 text-white text-[10px] font-semibold text-center py-2 backdrop-blur-sm z-10 tracking-wider uppercase truncate px-2';
+                    statusPill.textContent = 'READY';
+
+                    div.append(img, btnClose, btnDownload, progressTrack, statusPill);
+                    previewsContainer.insertBefore(div, uploadTrigger);
+                }
+            });
+
+            fileInput.value = '';
+            updateUI();
+        }
+
+        function removeImage(id, el) {
+            if (isProcessing) return;
+            const idx = selectedFiles.findIndex(f => f.id === id);
+            if (idx > -1) {
+                if (selectedFiles[idx].originalUrl) URL.revokeObjectURL(selectedFiles[idx].originalUrl);
+                if (selectedFiles[idx].previewUrl) URL.revokeObjectURL(selectedFiles[idx].previewUrl);
+                selectedFiles.splice(idx, 1);
+            }
+            el.remove();
+            if (selectedFiles.length === 0) resetApp();
+            else updateUI();
+        }
+
+        async function processImages() {
+            if (selectedFiles.length === 0 || isProcessing) return;
+
+            if (appState === 'retry') {
+                selectedFiles.forEach(f => {
+                    if (f.status === 'Gagal') {
+                        f.status = 'Menunggu';
+                        f.errorMsg = '';
+                    }
+                });
+            }
+
+            isProcessing = true;
+            updateUI();
+
+            statusText.textContent = 'Memuat engine AI...';
+            let removeBg;
+            try {
+                removeBg = await loadRemoveBackground();
+            } catch (err) {
+                console.error('Gagal memuat @imgly/background-removal:', err);
+                isProcessing = false;
+                statusText.textContent = 'Gagal memuat engine AI dari CDN. Pastikan online & gunakan server lokal.';
+                statusText.className = 'text-xs font-medium text-red-500 text-center';
+                modelSelect.disabled = false;
+                closeSidebarBtn.disabled = false;
+                mainBtn.disabled = false;
+                mainBtn.className = "w-full py-3.5 md:py-4 px-6 rounded-2xl bg-slate-800 text-white font-semibold hover:bg-slate-900 transition-all duration-300 text-sm tracking-wide shadow-lg shadow-slate-800/20 flex items-center justify-center gap-2 shimmer-box";
+                mainBtn.textContent = 'PROSES GAMBAR';
+                appState = 'ready';
+                return;
+            }
+
+            const chosenModel = modelSelect.value || 'isnet_quint8';
+
+            for (let i = 0; i < selectedFiles.length; i++) {
+                const fObj = selectedFiles[i];
+                if (fObj.status === 'Selesai') continue;
+
+                fObj.status = 'Proses';
+                fObj.errorMsg = '';
+                fObj.progressText = 'Menyiapkan...';
+                updateTimeline();
+
+                const card = document.querySelector(`.image-preview-card[data-id="${fObj.id}"]`);
+                const pill = card.querySelector('.status-pill');
+                const btnClose = card.querySelector('.btn-remove-card');
+                const btnDownload = card.querySelector('.btn-download-card');
+                const progressTrack = card.querySelector('.card-progress-track');
+                const progressBar = card.querySelector('.card-progress-bar');
+
+                if (btnClose) btnClose.classList.add('hidden');
+                if (progressTrack) progressTrack.classList.remove('hidden');
+                if (progressBar) progressBar.style.width = '0%';
+                globalProgressBar.style.width = '0%';
+
+                statusText.textContent = `Memproses ${i + 1} dari ${selectedFiles.length} gambar...`;
+                pill.textContent = 'MENYIAPKAN...';
+                pill.className = 'status-pill absolute bottom-0 inset-x-0 bg-blue-500/90 text-white text-[10px] font-semibold text-center py-2 backdrop-blur-sm z-10 tracking-wider uppercase truncate px-2';
+
+                try {
+                    const blob = await removeBg(fObj.file, {
+                        model: chosenModel,
+                        // Hapus tanda komentar jika muncul error Worker/CORS di browser tertentu:
+                        // proxyToWorker: false,
+                        output: {
+                            format: 'image/png',
+                            quality: 0.9
+                        },
+                        progress: (key, current, total) => {
+                            const { label, pct } = formatProgressLabel(key, current, total);
+                            updateActiveItemProgress(fObj, label, pct);
+                            statusText.textContent = `(${i + 1}/${selectedFiles.length}) ${label}`;
+                        }
+                    });
+
+                    if (fObj.previewUrl) URL.revokeObjectURL(fObj.previewUrl);
+                    const url = URL.createObjectURL(blob);
+                    fObj.previewUrl = url;
+                    fObj.processedBlob = blob;
+                    fObj.status = 'Selesai';
+
+                    const img = card.querySelector('img');
+                    img.src = url;
+                    img.classList.remove('object-cover');
+                    img.classList.add('object-contain', 'p-3');
+                    card.classList.add('checkerboard-bg');
+
+                    if (progressTrack) progressTrack.classList.add('hidden');
+                    if (btnDownload) {
+                        btnDownload.classList.remove('hidden');
+                        btnDownload.classList.add('flex');
+                    }
+
+                    pill.textContent = 'SUKSES';
+                    pill.className = 'status-pill absolute bottom-0 inset-x-0 bg-emerald-500/90 text-white text-[10px] font-semibold text-center py-2 backdrop-blur-sm z-10 tracking-wider uppercase truncate px-2';
+                } catch (err) {
+                    console.error(`Gagal memproses ${fObj.file.name}:`, err);
+                    fObj.status = 'Gagal';
+                    fObj.errorMsg = err && err.message ? err.message.slice(0, 90) : 'Terjadi kesalahan saat memproses.';
+
+                    if (progressTrack) progressTrack.classList.add('hidden');
+                    if (btnClose) btnClose.classList.remove('hidden');
+
+                    pill.textContent = 'GAGAL';
+                    pill.className = 'status-pill absolute bottom-0 inset-x-0 bg-red-500/90 text-white text-[10px] font-semibold text-center py-2 backdrop-blur-sm z-10 tracking-wider uppercase truncate px-2';
+                }
+
+                updateTimeline();
+            }
+
+            isProcessing = false;
+            updateUI();
+        }
+
+        function triggerDownloads() {
+            const doneFiles = selectedFiles.filter(f => f.status === 'Selesai' && f.processedBlob);
+            doneFiles.forEach((f, idx) => {
+                setTimeout(() => {
+                    downloadBlobFile(f.processedBlob, f.file.name);
+                }, idx * 250);
+            });
+            if (doneFiles.length > 0) {
+                statusText.textContent = `${doneFiles.length} file diunduh.`;
+            }
+        }
+
+        function resetApp() {
+            selectedFiles.forEach(f => {
+                if (f.originalUrl) URL.revokeObjectURL(f.originalUrl);
+                if (f.previewUrl) URL.revokeObjectURL(f.previewUrl);
+            });
+            const cards = document.querySelectorAll('.image-preview-card');
+            cards.forEach(c => c.remove());
+            selectedFiles = [];
+            fileInput.value = '';
+            appState = 'upload';
+            isProcessing = false;
+            uploadWarning.classList.add('hidden');
+            updateUI();
+        }
+
+        mainBtn.addEventListener('click', () => {
+            if (appState === 'upload') fileInput.click();
+            else if (appState === 'ready' || appState === 'retry') processImages();
+            else if (appState === 'download') triggerDownloads();
+        });
+
+        uploadTrigger.addEventListener('click', () => fileInput.click());
+        initialUploadTrigger.addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', (e) => addPreviews(e.target.files));
+        closeSidebarBtn.addEventListener('click', resetApp);
+
+        document.addEventListener('paste', (e) => {
+            const items = (e.clipboardData || e.originalEvent?.clipboardData)?.items;
+            if (!items) return;
+            for (const item of items) {
+                if (item.type.indexOf('image') !== -1) {
+                    const pastedFile = item.getAsFile();
+                    if (pastedFile) {
+                        addPreviews([new File([pastedFile], `pasted_${Date.now()}.png`, { type: pastedFile.type || 'image/png' })]);
+                    }
+                }
+            }
+        });
+
+        const preventDefault = (e) => e.preventDefault();
+
+        [initialUploadTrigger, previewsContainer, document.body].forEach(el => {
+            el.addEventListener('dragover', preventDefault);
+            el.addEventListener('drop', preventDefault);
+        });
+
+        initialUploadTrigger.addEventListener('dragover', () => initialUploadTrigger.classList.add('bg-blue-50', 'border-blue-500'));
+        initialUploadTrigger.addEventListener('dragleave', () => initialUploadTrigger.classList.remove('bg-blue-50', 'border-blue-500'));
+        initialUploadTrigger.addEventListener('drop', (e) => {
+            initialUploadTrigger.classList.remove('bg-blue-50', 'border-blue-500');
+            addPreviews(e.dataTransfer.files);
+        });
+
+        previewsContainer.addEventListener('dragover', () => uploadTrigger.classList.add('bg-blue-50', 'border-blue-500'));
+        previewsContainer.addEventListener('dragleave', () => uploadTrigger.classList.remove('bg-blue-50', 'border-blue-500'));
+        previewsContainer.addEventListener('drop', (e) => {
+            uploadTrigger.classList.remove('bg-blue-50', 'border-blue-500');
+            addPreviews(e.dataTransfer.files);
+        });
+
+        updateUI();
+    </script>
+</body>
+</html>
